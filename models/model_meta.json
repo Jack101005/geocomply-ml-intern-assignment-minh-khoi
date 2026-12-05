@@ -1,0 +1,83 @@
+{
+  "model_version": "logreg-v1",
+  "trained_at": "2026-12-05T16:21:47+00:00",
+  "train_rows": 15368,
+  "threshold": 0.9192,
+  "best_C": 0.01,
+  "evaluation": {
+    "logreg_random_split": {
+      "pr_auc": 0.922,
+      "roc_auc": 0.987
+    },
+    "logreg_split_by_account": {
+      "pr_auc": 0.914,
+      "roc_auc": 0.987
+    },
+    "logreg_split_by_account_per_fold": [
+      {
+        "positives": 10,
+        "pr_auc": 0.08
+      },
+      {
+        "positives": 226,
+        "pr_auc": 0.961
+      },
+      {
+        "positives": 209,
+        "pr_auc": 0.951
+      },
+      {
+        "positives": 188,
+        "pr_auc": 0.948
+      },
+      {
+        "positives": 13,
+        "pr_auc": 0.051
+      }
+    ],
+    "random_forest_split_by_account": {
+      "pr_auc": 0.873,
+      "roc_auc": 0.983
+    },
+    "at_threshold": {
+      "precision": 0.917,
+      "recall": 0.805
+    }
+  },
+  "features": {
+    "numeric": [
+      "handshake_ms",
+      "retry_count",
+      "sensor_consistency",
+      "session_duration_s",
+      "scan_duration_ms",
+      "visible_network_count",
+      "battery_level",
+      "storage_free_ratio",
+      "ram_used_ratio",
+      "process_count",
+      "step_ratio",
+      "hour_of_day",
+      "sensor_consistency_missing",
+      "battery_level_missing",
+      "n_sensors",
+      "sensor_var_mean",
+      "sensor_reads_total",
+      "payload_ok",
+      "n_permissions",
+      "ua_major",
+      "ua_minor",
+      "is_weekend"
+    ],
+    "categorical": [
+      "connection_type",
+      "os_family",
+      "app_build_channel",
+      "ua_format",
+      "time_of_day"
+    ],
+    "text": "permissions_text"
+  },
+  "python": "3.12.14",
+  "scikit_learn": "1.9.1"
+}
