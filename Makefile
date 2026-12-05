@@ -1,16 +1,25 @@
 PYTHON ?= python3.12
 VENV := .venv
 PY := $(VENV)/bin/python
+STAMP := $(VENV)/.installed
 
-.PHONY: setup clean
+.PHONY: setup clean eda
 
-# Create .venv and install the pinned libraries (only reruns when requirements.txt changes)
-$(PY): requirements.txt
+# Create .venv and install the pinned libraries.
+# The stamp file is touched after a successful install, so this only reruns
+# when requirements.txt changes (.venv/bin/python is a symlink, so make
+# cannot use its timestamp).
+$(STAMP): requirements.txt
 	$(PYTHON) -m venv $(VENV)
 	$(PY) -m pip install --upgrade pip
 	$(PY) -m pip install -r requirements.txt
+	touch $(STAMP)
 
-setup: $(PY)
+setup: $(STAMP)
 
 clean:
 	rm -rf stream output
+
+# Look at the data before modelling
+eda: $(STAMP)
+	$(PY) src/eda.py
