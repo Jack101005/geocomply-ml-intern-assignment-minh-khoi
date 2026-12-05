@@ -3,7 +3,7 @@ VENV := .venv
 PY := $(VENV)/bin/python
 STAMP := $(VENV)/.installed
 
-.PHONY: setup clean eda
+.PHONY: setup clean eda test
 
 # Create .venv and install the pinned libraries.
 # The stamp file is touched after a successful install, so this only reruns
@@ -23,3 +23,7 @@ clean:
 # Look at the data before modelling
 eda: $(STAMP)
 	$(PY) src/eda.py
+
+# Unit tests
+test: $(STAMP)
+	$(PY) -m pytest -q tests
