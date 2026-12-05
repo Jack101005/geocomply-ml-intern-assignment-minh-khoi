@@ -3,9 +3,8 @@
 Run:  python src/train.py
 Output: models/model.pkl and models/model_meta.json
 
-The order follows the course scripts (classification_model.py, regression_model.py):
-read data -> x / y -> transformers -> ColumnTransformer -> Pipeline
--> GridSearchCV -> classification_report -> pickle.
+Steps: read data -> features -> ColumnTransformer + model in one Pipeline
+-> account-grouped CV -> threshold -> final fit -> pickle.
 """
 import json
 import os
@@ -36,7 +35,7 @@ RANDOM_STATE = 42
 MODEL_VERSION = "logreg-v1"
 
 
-# ---------- 1. Preprocessing (same pattern as regression_model.py) ----------
+# ---------- 1. Preprocessing ----------
 def make_preprocessor():
     # Numeric: fill missing with the median, then put every column on the same scale.
     num_transformer = Pipeline(steps=[
@@ -101,7 +100,7 @@ def main():
     # This matches production, where the stream contains different accounts.
     group_cv = GroupKFold(n_splits=5)
 
-    # ---------- 4. GridSearchCV (same idea as classification_model.py) ----------
+    # ---------- 4. GridSearchCV ----------
     # One quick check of the regularisation strength C, not a tuning effort:
     # the result shows C barely matters, so time is better spent on the pipeline.
     # class_weight="balanced": only ~4% of sessions are suspicious, so mistakes

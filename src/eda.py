@@ -11,7 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 data = pd.read_csv(os.path.join(ROOT, "data", "sessions_train.csv"))
 target = "label"
 
-# 1. Types and missing values (same as data.info() in the course)
+# 1. Types and missing values
 print("1. Rows {}, columns {}".format(data.shape[0], data.shape[1]))
 print(data.info())
 
@@ -36,7 +36,7 @@ for col in ["noise_a", "noise_b", "noise_c", "handshake_ms"]:
     between = data.groupby("account_id")[col].mean().std()
     print("{:<14} inside {:8.3f}   between {:8.3f}".format(col, inside, between))
 
-# 5. Outliers: are they errors or signal? (IQR rule from the course)
+# 5. Outliers: are they errors or signal? (1.5 x IQR rule)
 print("\n5. Outliers (IQR rule) and how suspicious they are")
 numeric = ["handshake_ms", "session_duration_s", "scan_duration_ms", "step_ratio", "process_count"]
 for col in numeric:
