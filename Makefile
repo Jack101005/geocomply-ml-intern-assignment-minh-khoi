@@ -3,7 +3,7 @@ VENV := .venv
 PY := $(VENV)/bin/python
 STAMP := $(VENV)/.installed
 
-.PHONY: setup clean eda test train
+.PHONY: setup clean eda test train produce
 
 # Create .venv and install the pinned libraries.
 # The stamp file is touched after a successful install, so this only reruns
@@ -31,3 +31,7 @@ test: $(STAMP)
 # Train, evaluate and save models/model.pkl
 train: $(STAMP)
 	$(PY) src/train.py
+
+# Replay the stream file into stream/sessions.jsonl
+produce: $(STAMP)
+	$(PY) src/producer.py
