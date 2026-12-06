@@ -3,7 +3,7 @@ VENV := .venv
 PY := $(VENV)/bin/python
 STAMP := $(VENV)/.installed
 
-.PHONY: setup clean eda test train produce
+.PHONY: setup clean eda test train produce run score summary
 
 # Create .venv and install the pinned libraries.
 # The stamp file is touched after a successful install, so this only reruns
@@ -35,3 +35,18 @@ train: $(STAMP)
 # Replay the stream file into stream/sessions.jsonl
 produce: $(STAMP)
 	$(PY) src/producer.py
+
+# The whole pipeline: start the scorer in the background, then the producer,
+# wait for the scorer to reach the end-of-stream marker, then print a summary.
+run: $(STAMP) clean
+	$(PY) src/scorer.py & SCORER=$$!; \
+	$(PY) src/producer.py; \
+	wait $$SCORER
+	$(PY) src/summary.py
+
+# The consumer on its own (keeps waiting for new data; stop with Ctrl+C)
+score: $(STAMP)
+	EXIT_AT_END=0 $(PY) src/scorer.py
+
+summary: $(STAMP)
+	$(PY) src/summary.py
