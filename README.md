@@ -40,7 +40,7 @@ So based on the knowledge I have about the basic procedure for a Machine Learnin
 
 3. **Outliers are signal, not noise.** About 6% of `handshake_ms` values are outliers by the 1.5 x IQR rule, and 46% of those sessions are suspicious against 4.2% overall. Removing outliers would remove fraud, so I kept them.
 
-   To my knowledge, from a course I learned from a teacher named Việt Nguyễn, one of the lessons I got was that in theory we should not keep outliers in our dataset, because they can create bad predictions by pulling the model towards them, and some models are sensitive to outliers like Linear Regression, or even Logistic Regression but just not as much. But I also learned from that teacher that sometimes the outliers are the values that actually help the prediction of the model. In this case 46% of the outliers are suspicious sessions, so if we remove them from the dataset like the usual rule says, the model would lose many of the examples it needs to learn "what does a suspicious session look like".
+   To my knowledge, from a course I learned from a teacher named Việt Nguyễn, one of the lessons I got was that in theory we should not keep outliers in our dataset, because they can create bad predictions by pulling the model towards them, and some models are sensitive to outliers like Linear Regression, or even Logistic Regression but just not as much. But I also learned from that teacher that sometimes the outliers are the values that actually help the prediction of the model. In this case 46% of the outliers are suspicious sessions, so if we remove them from the dataset like the usual rule says, the model would lose many of the examples it needs to learn "what does a suspicious session look like". At the same time it is to my judgement the outliers appears to be showing the connection time through miliseconds, the longer the time related to cheating or illegal users because the longer the connection time the higher the percentage that the user is illegal, because firstly the longer the waiting time means they are using VPN, Proxy, or tool to fake the position of their own, it will normally takes longer time.
 
 4. **The strongest raw signals** are `handshake_ms` (median 221 vs 58 ms), `sensor_consistency` (0.18 vs 0.86) and `retry_count` (3 vs 1).
 
@@ -53,6 +53,13 @@ Second is to understand what kind of output I am looking for, and to observe whe
 Thirdly is to evaluate the model with a proper benchmark. Because of finding 1, a normal random split would be too easy: sessions from the same account would end up in both training and testing, so the model could just recognise the account and get a high score. So I used **5-fold GroupKFold by `account_id`**: an account is never in training and validation at the same time, which is what the stream looks like (new accounts).
 
 For the metric I used **PR-AUC** instead of accuracy. With only 4.2% positives, accuracy and ROC-AUC look good almost by default: predicting "not suspicious" for everyone already gives 95.8% accuracy. A random guess gives a PR-AUC of 0.042, so that is the baseline to beat.
+
+So for what I know we will look at the two most important metrics when it comes to evaluation, they are precision and recall. In this case
+
+- Precision: In all the flagged sessions, how many of them are actually suspicious sessions
+- Recall: In all of the suspicious sessions, how many did the model was able to catch 
+
+The combination of precision and recall at every possible threshold brings us to "PR-AUC" (the area under the precision-recall curve)
 
 | Setup | PR-AUC | ROC-AUC |
 | :--- | :---: | :---: |
