@@ -63,3 +63,45 @@ features[target] = data[target]
 print("\n8. Suspicious rate by engineered feature")
 for col in ["n_sensors", "n_permissions", "ua_major", "time_of_day"]:
     print(features.groupby(col)[target].agg(["mean", "size"]).round(3), "\n")
+
+# 9. Correlation of each numeric feature with the target, before any model.
+#    Pearson measures a straight-line relation; Spearman uses ranks, so it also
+#    catches relations that only go one way (monotonic) and is less affected by outliers.
+#    With a 0/1 target, Pearson is the point-biserial correlation.
+from features import MODEL_NUMERIC  # noqa: E402
+
+numeric_features = features[MODEL_NUMERIC].apply(pd.to_numeric, errors="coerce")
+numeric_features = numeric_features.loc[:, numeric_features.nunique() > 1]  # drop constant columns
+corr_target = pd.DataFrame({
+    "pearson": numeric_features.corrwith(data[target]),
+    "spearman": numeric_features.corrwith(data[target], method="spearman"),
+}).round(3)
+corr_target = corr_target.reindex(corr_target["spearman"].abs().sort_values(ascending=False).index)
+print("\n9. Correlation with the target (sorted by |Spearman|)")
+print(corr_target.head(10))
+
+# 10. Multicollinearity: are some features near copies of each other?
+#     a) feature pairs with |Spearman| > 0.5
+#     b) VIF (variance inflation factor) = 1 / (1 - R^2), where R^2 comes from
+#        predicting one feature from all the others. Rule of thumb: VIF > 5 is a warning, > 10 is a problem.
+from sklearn.linear_model import LinearRegression  # noqa: E402
+
+print("\n10. Multicollinearity")
+pair_corr = numeric_features.corr(method="spearman").abs()
+cols = list(pair_corr.columns)
+for i in range(len(cols)):
+    for j in range(i + 1, len(cols)):
+        if pair_corr.iloc[i, j] > 0.5:
+            print("{:<20} {:<20} Spearman {:.2f}".format(cols[i], cols[j], pair_corr.iloc[i, j]))
+
+filled = numeric_features.fillna(numeric_features.median())
+filled = (filled - filled.mean()) / filled.std()
+vif = {}
+for col in filled.columns:
+    others = filled.drop(columns=col)
+    r2 = LinearRegression().fit(others, filled[col]).score(others, filled[col])
+    vif[col] = 1 / (1 - r2)
+vif = pd.Series(vif).sort_values(ascending=False).round(2)
+print("\nHighest VIF:")
+print(vif.head(6))
+print("Max VIF {:.2f}: {}".format(vif.max(), "no multicollinearity problem" if vif.max() < 5 else "check these features"))

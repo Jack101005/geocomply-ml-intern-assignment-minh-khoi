@@ -3,7 +3,7 @@ VENV := .venv
 PY := $(VENV)/bin/python
 STAMP := $(VENV)/.installed
 
-.PHONY: setup clean eda test train produce run score summary experiments
+.PHONY: setup clean eda test train produce run score summary experiments profile
 
 # Create .venv and install the pinned libraries.
 # The stamp file is touched after a successful install, so this only reruns
@@ -54,3 +54,17 @@ summary: $(STAMP)
 # Compare alternative models and ablations (does not change the model)
 experiments: $(STAMP)
 	$(PY) src/experiments.py
+
+# Optional EDA report with ydata-profiling, in its own environment because it
+# needs older library versions than the model. Writes reports/sessions_train_profile.html
+PROFILE_VENV := .venv-profile
+PROFILE_STAMP := $(PROFILE_VENV)/.installed
+
+$(PROFILE_STAMP): requirements-profile.txt
+	$(PYTHON) -m venv $(PROFILE_VENV)
+	$(PROFILE_VENV)/bin/python -m pip install --upgrade pip
+	$(PROFILE_VENV)/bin/python -m pip install -r requirements-profile.txt
+	touch $(PROFILE_STAMP)
+
+profile: $(PROFILE_STAMP)
+	$(PROFILE_VENV)/bin/python src/profile_report.py

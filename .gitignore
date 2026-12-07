@@ -5,3 +5,4 @@ stream/
 output/
 .DS_Store
 .idea/
+.venv-profile/
