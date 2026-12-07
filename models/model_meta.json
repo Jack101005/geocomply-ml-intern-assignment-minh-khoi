@@ -1,9 +1,15 @@
 {
   "model_version": "logreg-v1",
-  "trained_at": "2026-12-05T16:21:47+00:00",
+  "trained_at": "2026-12-07T14:01:07+00:00",
   "train_rows": 15368,
   "threshold": 0.9192,
   "best_C": 0.01,
+  "penalty": "L2",
+  "random_forest_params": {
+    "max_depth": 8,
+    "max_features": 0.3,
+    "min_samples_leaf": 5
+  },
   "evaluation": {
     "logreg_random_split": {
       "pr_auc": 0.922,
@@ -36,12 +42,56 @@
       }
     ],
     "random_forest_split_by_account": {
-      "pr_auc": 0.873,
-      "roc_auc": 0.983
+      "pr_auc": 0.875,
+      "roc_auc": 0.982
     },
     "at_threshold": {
       "precision": 0.917,
       "recall": 0.805
+    },
+    "all_metrics": {
+      "LogisticRegression": {
+        "threshold": 0.919,
+        "confusion_matrix": {
+          "tn": 14675,
+          "fp": 47,
+          "fn": 126,
+          "tp": 520
+        },
+        "accuracy": 0.989,
+        "precision": 0.917,
+        "recall_sensitivity": 0.805,
+        "specificity": 0.997,
+        "npv": 0.991,
+        "f1": 0.857,
+        "roc_auc_pooled": 0.987,
+        "roc_auc_per_fold_mean": 0.952,
+        "roc_auc_per_fold_std": 0.047,
+        "pr_auc_pooled": 0.914,
+        "pr_auc_per_fold_mean": 0.598,
+        "pr_auc_per_fold_std": 0.435
+      },
+      "RandomForest": {
+        "threshold": 0.659,
+        "confusion_matrix": {
+          "tn": 14632,
+          "fp": 90,
+          "fn": 118,
+          "tp": 528
+        },
+        "accuracy": 0.986,
+        "precision": 0.854,
+        "recall_sensitivity": 0.817,
+        "specificity": 0.994,
+        "npv": 0.992,
+        "f1": 0.835,
+        "roc_auc_pooled": 0.982,
+        "roc_auc_per_fold_mean": 0.923,
+        "roc_auc_per_fold_std": 0.081,
+        "pr_auc_pooled": 0.875,
+        "pr_auc_per_fold_mean": 0.583,
+        "pr_auc_per_fold_std": 0.445
+      }
     }
   },
   "features": {

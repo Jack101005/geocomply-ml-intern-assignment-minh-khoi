@@ -16,11 +16,11 @@ Settings (environment variables):
 import csv
 import json
 import os
-import pickle
 import sys
 import time
 from datetime import datetime, timezone
 
+import joblib
 import pandas as pd
 
 from features import build_features, find_data_issues
@@ -47,8 +47,7 @@ def log(message):
 def load_model(path):
     """Load the trained artifact. Without a model there is nothing to score, so fail fast."""
     try:
-        with open(path, "rb") as f:
-            artifact = pickle.load(f)
+        artifact = joblib.load(path)
         return artifact["model"], artifact["threshold"], artifact["version"]
     except Exception as error:  # missing file, wrong format, version mismatch...
         log("ERROR: cannot load model from {}: {}".format(path, error))
