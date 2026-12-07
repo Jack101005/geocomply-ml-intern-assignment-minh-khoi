@@ -2,6 +2,27 @@
 
 I trained a logistic regression model that gives every session a risk score, and built a small streaming pipeline around it. The pipeline replays `stream_sessions.csv` as a live stream, scores each session as it arrives, and keeps running when a record is broken.
 
+So the main idea from the exercise I got is that Geocomply wanted to build a machine learning model to check if the legitimacy of every user that is going through the stream of log in, to see if they are illegal or legit, now for every time Geocomply checked the users that is count as one session, now for every session they will check whether if that user is legit or not legit, so my job is to use the two datasets that Geocomply gave me (Sessions_train.csv and stream_sessions.csv) to allow the model to learn and train. and then in the end the model will give a grading on each users to see if they are a red flag or a green flag as in are they a legitimate user or an illegal user.
+
+To what I understood and observe that the Sessions_train.csv is use for training and testing the model, on the other hand the stream_sessions.csv is use for testing the "Fault Tolerance" of the system as the requirements given that the the model should have the abilty to keep checking in real time and the pipeline has to survive through a broken data or crash. 
+
+
+So base on the knowledge I know about the entire procedure that is basic when it comes to training a Machine Learning project like this, is to first is to visualize the dataset and at preprocessing the dataset that I am dealing with with that said before building anything I checked who the suspicious sessions belong to and how the columns behave. Four findings shaped everything after:
+
+1. **Labels sit in a few accounts.** 6 of 140 accounts hold 583 of the 646 suspicious sessions (90%), and inside each of those accounts 86 to 92% of sessions are suspicious. The stream contains *different* accounts. So the real question is "does this work on accounts it has never seen?", and a random row split would answer an easier question.
+
+2. **`noise_a` is an account fingerprint.** Its spread between accounts (std 1.72) is about four times its spread inside one account (0.45), so it mostly tells you *which account* a session comes from. A model could use it to recognise the 6 bad accounts instead of learning behaviour. I dropped `noise_a`, `noise_b` and `noise_c`. But in the end my honest take from the "Noise_a, Noise_b and Noice_c" is that I don't have a clue on what they are about, and what can they tell me, that I do not know, but I remove them all from the dataset because I don't want the model to learn through pattern but it does not have any knowledge foundation to base on which in my opinion it will be bad because to me it seems like the model is learning with the style of "spurious correlation" means it does have a great understand why that user is legal and that user is illegal. 
+
+3. **Outliers are signal, not noise.** About 6% of `handshake_ms` values are outliers by the 1.5 x IQR rule, and 46% of those sessions are suspicious against 4.2% overall. Removing outliers would remove fraud, so I kept them. To my knowlege, I learn a course from a teacher name Việt Nguyễn, and one of the lesson I got was that by theory we should not keep the outliers in our dataset because that will create a bad prediction due to the adjustment of the model more bias towards the outliers and some models are sentsitive to outliers like "Linear Regression" or even "Logistic Regression" but just not as much, but overall it is not ideal to keep it in the dataset, but I also learned from that teacher, sometimes the outliers are the value or elements that actually help with the prediction accuracy of the model, because for instance in this case the outliers are the "Illegal users" so if we remove them from the dataset like what the usual knowledge then we will not have any situation or examples for the model to learn "What does a fraud user look like". 
+
+4. **The strongest raw signals** are `handshake_ms` (median 221 vs 58 ms), `sensor_consistency` (0.18 vs 0.86) and `retry_count` (3 vs 1).
+
+
+Second is to the understand what is the kind of output I am looking for and oberverd the dataset to see if this dataset fitted more to a supervised learning models or Unsupervised Learning models, since we have a dataset with tabular data and it is also labeled at the same time the model will learn from a dataset that already has an answer on each row, in the end the output that we expected is to answer the question "Is that user legal or not legal?" that means this is a "Binary Classification" which gave me an idea to choose a Logistic Regression model (Part of a Supervised Learning). 
+
+
+Thirdly is to Evaluate the model with a proper benchmark.
+
 ## How to run
 
 **I built and tested this with Python 3.12** on macOS. You need `python3.12`, `make` and internet access for `pip`. Nothing else: no Docker, no database, no Java.
@@ -53,17 +74,6 @@ Settings are environment variables with defaults relative to the project folder:
 | `STREAM_FILE`, `STREAM_LOG`, `OUTPUT_DIR`, `MODEL_PATH` | paths inside the repo | Where to read and write |
 
 Example: `STREAM_RATE=50 make run`.
-
-## The model
-
-### What I looked at first (`src/eda.py`, `make eda`)
-
-Before building anything I checked who the suspicious sessions belong to and how the columns behave. Four findings shaped everything after:
-
-1. **Labels sit in a few accounts.** 6 of 140 accounts hold 583 of the 646 suspicious sessions (90%), and inside each of those accounts 86 to 92% of sessions are suspicious. The stream contains *different* accounts. So the real question is "does this work on accounts it has never seen?", and a random row split would answer an easier question.
-2. **`noise_a` is an account fingerprint.** Its spread between accounts (std 1.72) is about four times its spread inside one account (0.45), so it mostly tells you *which account* a session comes from. A model could use it to recognise the 6 bad accounts instead of learning behaviour. I dropped `noise_a`, `noise_b` and `noise_c`.
-3. **Outliers are signal, not noise.** About 6% of `handshake_ms` values are outliers by the 1.5 x IQR rule, and 46% of those sessions are suspicious against 4.2% overall. Removing outliers would remove fraud, so I kept them.
-4. **The strongest raw signals** are `handshake_ms` (median 221 vs 58 ms), `sensor_consistency` (0.18 vs 0.86) and `retry_count` (3 vs 1).
 
 ### What I did to the four raw columns (`src/features.py`)
 
