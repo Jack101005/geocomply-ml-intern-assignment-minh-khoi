@@ -30,7 +30,11 @@ To what I understood and observed, `sessions_train.csv` is used for training and
 
 ### Step 1: Explore the data before building anything
 
-So based on the knowledge I have about the basic procedure for a Machine Learning project like this, the first step is to explore the dataset before preprocessing it. With that said, before building anything I checked who the suspicious sessions belong to and how the columns behave (`make eda`). Four findings shaped everything after:
+So based on the knowledge I have about the basic procedure for a Machine Learning project like this, the first step is to explore the dataset before preprocessing it. With that said, before building anything I checked who the suspicious sessions belong to and how the columns behave (`make eda`). For a first overview of every column (types, missing values, distributions, correlations) I also generated an automatic report with **ydata-profiling** (`make profile`, saved in `reports/sessions_train_profile.html`).
+
+**Features and target.** The target is `label` (1 = suspicious session, 0 = normal). `session_id` and `account_id` only identify a row and an account, so they are not used as features (`account_id` is only used to split the folds). The other columns are what the model learns from: 12 numeric measurements of the device and the connection (for example `handshake_ms`, `retry_count`, `sensor_consistency`, `battery_level`), 3 categorical ones (`connection_type`, `os_family`, `app_build_channel`), 4 raw columns that need parsing (`sensor_payload`, `granted_permissions`, `client_ua`, `event_ts`, see Step 4) and the three `noise` columns.
+
+Six findings shaped everything after:
 
 1. **Labels sit in a few accounts.** 6 of 140 accounts hold 583 of the 646 suspicious sessions (90%), and inside each of those accounts 86 to 92% of sessions are suspicious. The stream contains *different* accounts. So the real question is "does this work on accounts it has never seen?", and a random row split would answer an easier question.
 
@@ -44,9 +48,25 @@ So based on the knowledge I have about the basic procedure for a Machine Learnin
 
 4. **The strongest raw signals** are `handshake_ms` (median 221 vs 58 ms), `sensor_consistency` (0.18 vs 0.86) and `retry_count` (3 vs 1).
 
+5. **Two features are strongly correlated with the target.** I checked this in the EDA, before training anything, with both Pearson (straight-line relation) and Spearman (rank based, so it also catches relations that only go one way and is less affected by outliers):
+
+   | Feature | Pearson | Spearman |
+   | :--- | :---: | :---: |
+   | `handshake_ms` | 0.54 | 0.30 |
+   | `sensor_consistency` | -0.50 | -0.32 |
+   | `retry_count` | 0.33 | 0.26 |
+   | `step_ratio` | 0.30 | 0.23 |
+   | `sensor_var_mean` (from the JSON) | -0.25 | -0.22 |
+
+   When one or two features already have a strong, mostly linear relation with the target, a linear model like Logistic Regression is a reasonable first choice, and this is what pointed me to it (Step 2). Pearson is higher than Spearman for `handshake_ms`, which means a big part of that relation comes from the very large values, the same outliers as in finding 3.
+
+6. **No multicollinearity problem.** If features are near copies of each other, the coefficients of a linear model become unstable and hard to explain. Only three pairs have a Spearman correlation above 0.5 (`n_sensors` and `sensor_reads_total` 0.73, `session_duration_s` and `step_ratio` 0.71, `handshake_ms` and `step_ratio` 0.67). I also computed the VIF (variance inflation factor) of every numeric feature: the highest is 2.29, well under the usual warning level of 5. So I kept all of them, and the L2 regularisation of the model handles the mild overlap that is left.
+
 ### Step 2: Decide what kind of problem this is
 
-Second is to understand what kind of output I am looking for, and to observe whether this dataset fits supervised or unsupervised learning models better. Since we have tabular data that is also labeled, the model can learn from a dataset that already has an answer on each row. In the end the output we expect answers the question "Is this session suspicious or not?", which means this is a **binary classification** problem. That gave me the idea to start with a Logistic Regression model (part of supervised learning), and check later whether a more complex model does better.
+Second is to understand what kind of output I am looking for, and to observe whether this dataset fits supervised or unsupervised learning models better. Since we have tabular data that is also labeled, the model can learn from a dataset that already has an answer on each row. In the end the output we expect answers the question "Is this session suspicious or not?", which means this is a **binary classification** problem. That gave me the idea to start with a Logistic Regression model (part of supervised learning), also because of findings 5 and 6 (strong linear signals, no multicollinearity), and check later whether a more complex model does better.
+
+How Logistic Regression turns a session into a score between 0 and 1: it first computes a weighted sum of the features, z = w1·x1 + w2·x2 + ... + b, which can be any number. Then the **sigmoid function** 1 / (1 + e^(-z)) squeezes z into the range 0 to 1, and that is the probability that the session is suspicious. This probability is the `risk_score` in the output (`predict_proba` in scikit-learn). `predict()` would simply cut it at 0.5, but I choose my own threshold instead (Step 6).
 
 ### Step 3: Evaluate the model with a proper benchmark
 
@@ -65,11 +85,37 @@ The combination of precision and recall at every possible threshold brings us to
 | :--- | :---: | :---: |
 | Logistic regression, random row split (leaky) | 0.922 | 0.987 |
 | **Logistic regression, split by account** | **0.914** | **0.987** |
-| Random forest, split by account | 0.873 | 0.983 |
+| Random forest (tuned), split by account | 0.875 | 0.982 |
 
-I kept logistic regression. It holds up better on unseen accounts, it is fast, and every coefficient can be explained. The random forest is more flexible and drops more when whole accounts are held out, which suggests it learns account-specific patterns.
+**All the metrics.** PR-AUC is my main metric, but here is the full picture, out of fold and split by account, each model at its own best-F1 threshold (`make train` prints this table):
 
-I ran `GridSearchCV` over `C` in {0.01, 0.1, 1, 10} once, on the same account folds. The score barely moved (0.596 to 0.598 mean per-fold PR-AUC), so I stopped tuning: the limit is the data, not the hyperparameters.
+| Metric | What it answers | Logistic regression | Random forest |
+| :--- | :--- | :---: | :---: |
+| Threshold | | 0.919 | 0.659 |
+| Accuracy | how many sessions are classified right | 0.989 | 0.986 |
+| Precision | of the flagged sessions, how many are suspicious | **0.917** | 0.854 |
+| Recall (sensitivity) | of the suspicious sessions, how many are flagged | 0.805 | **0.817** |
+| Specificity | of the normal sessions, how many are left alone | **0.997** | 0.994 |
+| NPV (negative predictive value) | of the sessions left alone, how many are normal | 0.991 | 0.992 |
+| F1 | balance of precision and recall | **0.857** | 0.835 |
+| ROC-AUC, pooled | | **0.987** | 0.982 |
+| ROC-AUC, mean of the 5 folds | | **0.952** ± 0.047 | 0.923 ± 0.081 |
+| PR-AUC, pooled | | **0.914** | 0.875 |
+| PR-AUC, mean of the 5 folds | | **0.598** ± 0.435 | 0.583 ± 0.445 |
+| Confusion matrix | TN / FP / FN / TP | 14,675 / 47 / 126 / 520 | 14,632 / 90 / 118 / 528 |
+
+Accuracy (0.989) looks great but the "always normal" baseline already gets 0.958, and specificity and NPV are close to 1 for the same reason: 96% of the sessions are normal. That is why I compare models on precision, recall, F1 and PR-AUC.
+
+**ROC-AUC and PR-AUC computed together or per fold?** Both, because they answer different questions. *Pooled* means I put the out-of-fold scores of all 5 folds together and draw one curve: every session is scored by a model that never saw its account, and this is the number in the tables. *Per fold* means one curve per held-out fold, then the mean and the standard deviation. The per-fold PR-AUC is much lower and very unstable (± 0.435) because two folds contain only 10 and 13 suspicious sessions (see section 3). The pooled number is the better estimate of the overall ranking quality, and the per-fold spread is the honest warning about how much it depends on which accounts you get.
+
+I kept logistic regression. It holds up better on unseen accounts (higher PR-AUC, precision and F1, and a more stable ROC-AUC across folds), it is fast, and every coefficient can be explained. The random forest catches a few more suspicious sessions (recall 0.817) but raises almost twice as many false alarms (90 vs 47). It is more flexible and drops more when whole accounts are held out, which suggests it learns account-specific patterns.
+
+**Tuning both models with `GridSearchCV`**, on the same account folds and scored with PR-AUC (mean over the folds), so the comparison is fair:
+
+* Logistic regression: `C` (1 / regularisation strength: a small C keeps the weights small) in {0.01, 0.1, 1, 10}, with an L2 penalty (shrinks all the weights) or an L1 penalty (can set useless weights to exactly 0). All 8 combinations score between 0.594 and 0.599, so the difference is noise. Instead of taking the top score blindly, I keep the simplest model within 0.005 of the best: L2 with C = 0.01, the strongest regularisation. `class_weight="balanced"` stays fixed, because it is how the model deals with the 4.2% positives (a missed suspicious session costs about 23 times more than a mistake on a normal session during training).
+* Random forest: `max_depth` (how deep a tree can grow) in {None, 8}, `min_samples_leaf` (minimum sessions in a leaf, bigger means less memorising) in {5, 20} and `max_features` (share of features each split may look at) in {"sqrt", 0.3}, with 200 trees. All 8 combinations score between 0.579 and 0.583; the best is `max_depth=8`, `max_features=0.3`, `min_samples_leaf=5`.
+
+So tuning moves both models by less than 0.01, and the random forest stays behind even after tuning: the limit is the data, not the hyperparameters.
 
 ### Step 4: Turn the raw columns into features (`src/features.py`)
 
@@ -91,7 +137,7 @@ Everything that learns from data lives in one scikit-learn `Pipeline`:
 3. Permissions: binary `CountVectorizer`.
 4. `LogisticRegression(class_weight="balanced")`, because only 4.2% of sessions are positive.
 
-Because imputation, scaling and encoding are inside the Pipeline, cross-validation refits them on each training fold only, so nothing leaks from validation into training. The parsing in `features.py` works row by row and learns nothing, so it is safe to run before the split. The whole fitted Pipeline is pickled into one file, so training and serving cannot drift apart.
+Because imputation, scaling and encoding are inside the Pipeline, cross-validation refits them on each training fold only, so nothing leaks from validation into training. The parsing in `features.py` works row by row and learns nothing, so it is safe to run before the split. The whole fitted Pipeline is saved into one file with `joblib`, so training and serving cannot drift apart.
 
 ### Step 6: Choose the decision threshold
 
@@ -187,7 +233,11 @@ It maps one to one onto Kafka:
 
 ### How the model gets from training into the pipeline
 
-`make train` fits the full Pipeline on all labelled data and pickles it, together with the threshold and a version string, into `models/model.pkl`. It also writes `models/model_meta.json` (metrics, feature list, Python and scikit-learn versions). The scorer loads the pickle once at start. Both sides import the same `features.py`. Because a pickle is tied to the library version, `requirements.txt` pins every package exactly.
+`make train` fits the full Pipeline on all labelled data and saves it with `joblib.dump`, together with the threshold and a version string, into `models/model.pkl`. It also writes `models/model_meta.json` (metrics, chosen parameters, feature list, Python and scikit-learn versions).
+
+At inference the scorer loads that file once at start with `joblib.load`, builds the features with the same `features.py`, and calls `predict_proba`. Because the saved object is the whole fitted Pipeline, the imputers, scaler and encoders only `transform` the new sessions with what they learned in training; nothing is fitted again on the stream.
+
+`joblib` and `pickle` both save Python objects to a file (joblib uses pickle underneath), but joblib handles the large numpy arrays inside a fitted model more efficiently and is what scikit-learn recommends. Either way the file is tied to the library versions, so `requirements.txt` pins every package exactly.
 
 ### Behaviour under failure
 
@@ -228,6 +278,7 @@ It maps one to one onto Kafka:
 ```
 data/               the two CSV files from the assignment
 src/eda.py          the data checks behind my choices (make eda)
+src/profile_report.py  ydata-profiling report of the raw data (make profile)
 src/features.py     feature engineering shared by training and serving
 src/train.py        evaluation + final model -> models/
 src/experiments.py  alternative models and ablations (make experiments)
@@ -236,6 +287,8 @@ src/scorer.py       the consumer that scores the stream
 src/summary.py      prints a summary of output/scores.csv
 tests/              unit tests (make test)
 models/             model.pkl and model_meta.json (committed)
+reports/            sessions_train_profile.html (committed, open it in a browser)
+requirements-profile.txt  separate pinned versions for ydata-profiling only
 ```
 
 ## Use of AI tools
@@ -276,7 +329,8 @@ The scored output is `output/scores.csv` with the columns `session_id, account_i
 | `make setup` | Create `.venv` and install the pinned dependencies (also runs automatically before any other target) |
 | `make run` | Clean old output, start the scorer, replay the stream, print a summary |
 | `make eda` | Print the data checks that drove my modelling choices |
-| `make train` | Re-evaluate and retrain, overwriting `models/model.pkl` and `models/model_meta.json` (about 20 seconds) |
+| `make train` | Tune, re-evaluate and retrain, overwriting `models/model.pkl` and `models/model_meta.json` (about 2 minutes) |
+| `make profile` | Build the ydata-profiling EDA report into `reports/` (installs its own `.venv-profile`, because ydata-profiling needs older library versions than the model) |
 | `make experiments` | Compare alternative models and ablations with the same GroupKFold evaluation |
 | `make test` | Unit tests: feature parsers, bad lines, broken fields, unknown categories |
 | `make produce` / `make score` | The two halves separately, in two terminals; the scorer then keeps waiting for new data (Ctrl+C to stop) |
