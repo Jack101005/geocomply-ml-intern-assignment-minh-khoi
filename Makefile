@@ -3,7 +3,7 @@ VENV := .venv
 PY := $(VENV)/bin/python
 STAMP := $(VENV)/.installed
 
-.PHONY: setup clean eda test train produce run score summary
+.PHONY: setup clean eda test train produce run score summary experiments
 
 # Create .venv and install the pinned libraries.
 # The stamp file is touched after a successful install, so this only reruns
@@ -50,3 +50,7 @@ score: $(STAMP)
 
 summary: $(STAMP)
 	$(PY) src/summary.py
+
+# Compare alternative models and ablations (does not change the model)
+experiments: $(STAMP)
+	$(PY) src/experiments.py
