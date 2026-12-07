@@ -54,3 +54,12 @@ for col in ["connection_type", "os_family", "app_build_channel"]:
 # 7. Median of a few numeric columns by label
 print("7. Median by label")
 print(data.groupby(target)[["handshake_ms", "retry_count", "sensor_consistency", "process_count"]].median())
+
+# 8. Suspicious rate by engineered feature (needs features.py)
+from features import build_features  # noqa: E402
+
+features = build_features(data)
+features[target] = data[target]
+print("\n8. Suspicious rate by engineered feature")
+for col in ["n_sensors", "n_permissions", "ua_major", "time_of_day"]:
+    print(features.groupby(col)[target].agg(["mean", "size"]).round(3), "\n")
